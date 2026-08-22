@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 坐姿體前彎 - 原型</title>
+<style>
+  :root {
+    --bg: #16171a;
+    --panel: #1f2126;
+    --panel-2: #26282f;
+    --accent: #F2A623;
+    --accent-dim: #8a651c;
+    --good: #639922;
+    --good-bg: #1c2a12;
+    --warn: #BA7517;
+    --warn-bg: #2b2011;
+    --bad: #E24B4A;
+    --bad-bg: #2c1414;
+    --text: #EDEDEC;
+    --text-dim: #9a9a96;
+    --border: #35373d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .app {
+    width: 100%;
+    max-width: 460px;
+  }
+  h1 {
+    font-size: 19px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    letter-spacing: -0.01em;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 0 0 20px;
+    line-height: 1.5;
+  }
+  .stage {
+    background: var(--panel);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .video-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3/4;
+    background: #000;
+    overflow: hidden;
+  }
+  video { display: none; }
+  canvas.view {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    transform: scaleX(-1);
+  }
+  .hud {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  .badge {
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(4px);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); transition: background 0.2s; }
+  .dot.ok { background: var(--good); }
+  .dot.warn { background: var(--warn); }
+  .controls {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  button {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 13px 20px;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.08s, opacity 0.15s;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #1a1300; }
+  .btn-primary:hover:not(:disabled) { background: #ffb733; }
+  .btn-secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover:not(:disabled) { background: #2f323a; }
+  .btn-danger { background: var(--bad); color: #fff; }
+  .status-line {
+    font-size: 13px;
+    color: var(--text-dim);
+    text-align: center;
+    padding: 0 16px 14px;
+    min-height: 18px;
+    line-height: 1.5;
+  }
+  .result-card {
+    padding: 20px;
+  }
+  .result-number {
+    font-size: 44px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    margin: 0 0 4px;
+  }
+  .result-label {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 0 0 20px;
+  }
+  .check-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .check-row:first-of-type { border-top: none; }
+  .pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+  .pill.ok { background: var(--good-bg); color: #97C459; }
+  .pill.warn { background: var(--warn-bg); color: #EF9F27; }
+  .pill.bad { background: var(--bad-bg); color: #F09595; }
+  .disclaimer {
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: var(--panel-2);
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+  .disclaimer b { color: var(--text); }
+  .loading-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 12px;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .tab {
+    flex: 1;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 4px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    color: var(--text-dim);
+  }
+  .tab.active { background: var(--accent); color: #1a1300; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>AI 坐姿體前彎 (原型)</h1>
+  <p class="subtitle">先把身體對進畫面中的輪廓，對齊後才能開始測驗。這是還沒接正式校正資料的原型，僅供流程測試。</p>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-align">1. 對齊</div>
+    <div class="tab" id="tab-capture">2. 測驗</div>
+    <div class="tab" id="tab-result">3. 結果</div>
+  </div>
+
+  <div class="stage">
+    <div class="video-wrap">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas" class="view"></canvas>
+      <div class="hud">
+        <div class="badge"><span class="dot" id="alignDot"></span><span id="alignText">尚未偵測</span></div>
+        <div class="badge hidden" id="timerBadge">00:00</div>
+      </div>
+      <div class="loading-wrap hidden" id="loadingWrap">
+        <div class="spinner"></div>
+        <span id="loadingText">正在載入姿態偵測模型…</span>
+      </div>
+    </div>
+    <div class="status-line" id="statusLine">按下「開始」授權攝影機</div>
+    <div class="controls" id="controlsAlign">
+      <button class="btn-primary" id="btnStart">開始 / 授權攝影機</button>
+    </div>
+    <div class="controls hidden" id="controlsCapture">
+      <button class="btn-danger" id="btnFinish">結束測驗，看結果</button>
+      <button class="btn-secondary" id="btnBackToAlign">重新對齊</button>
+    </div>
+    <div class="controls hidden" id="controlsResult">
+      <div class="result-card" id="resultCard"></div>
+      <button class="btn-primary" id="btnRestart">再測一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.js"></script>
+<script>
+const { PoseLandmarker, HandLandmarker, FilesetResolver } = window;
+
+// ============================================================
+// 參考校正資料 (從 Python 分析的 IMG_3124 影片萃取，正規化座標)
+// ============================================================
+const REF = {
+  mean: [0.3229, 0.6545],
+  axis: [0.9983, 0.0586],
+  pointerNorm: [0.3376, 0.6469],
+  gtCm: 25,
+  pxPerCmNormX: 0.007292,
+  setup: {
+    hip: [0.6742, 0.6604],
+    shoulder: [0.6665, 0.4318],
+    ankle: [0.3251, 0.7040],
+  }
+};
+// 這條軸的方向在拍攝時是"由左向右延伸"，鏡頭有水平翻轉(scaleX(-1))顯示給使用者看，
+// 但底層偵測座標我們刻意"不"翻轉，維持跟參考資料一致的座標系。
+
+const ALIGN_TOLERANCE = 0.09;      // 對齊容許誤差(正規化座標距離)
+const ALIGN_HOLD_FRAMES = 20;      // 需要連續多少幀對齊才算成功
+const KNEE_STRAIGHT_DEG = 175;
+const KNEE_WARNING_DEG = 165;
+
+let video, canvas, ctx;
+let poseLandmarker, handLandmarker;
+let stream;
+let rafId;
+let phase = "idle"; // idle | aligning | aligned | capturing | result
+let alignStreak = 0;
+let capture = { fingertipSeries: [], kneeSeries: [], startTime: 0 };
+
+const els = {
+  loadingWrap: document.getElementById("loadingWrap"),
+  loadingText: document.getElementById("loadingText"),
+  alignDot: document.getElementById("alignDot"),
+  alignText: document.getElementById("alignText"),
+  statusLine: document.getElementById("statusLine"),
+  btnStart: document.getElementById("btnStart"),
+  btnFinish: document.getElementById("btnFinish"),
+  btnBackToAlign: document.getElementById("btnBackToAlign"),
+  btnRestart: document.getElementById("btnRestart"),
+  controlsAlign: document.getElementById("controlsAlign"),
+  controlsCapture: document.getElementById("controlsCapture"),
+  controlsResult: document.getElementById("controlsResult"),
+  resultCard: document.getElementById("resultCard"),
+  timerBadge: document.getElementById("timerBadge"),
+  tabAlign: document.getElementById("tab-align"),
+  tabCapture: document.getElementById("tab-capture"),
+  tabResult: document.getElementById("tab-result"),
+};
+
+function setTab(name) {
+  [els.tabAlign, els.tabCapture, els.tabResult].forEach(t => t.classList.remove("active"));
+  if (name === "align") els.tabAlign.classList.add("active");
+  if (name === "capture") els.tabCapture.classList.add("active");
+  if (name === "result") els.tabResult.classList.add("active");
+}
+
+async function initModels() {
+  els.loadingWrap.classList.remove("hidden");
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+  );
+
+  async function createWithFallback(Cls, modelUrl, extraOpts) {
+    try {
+      return await Cls.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
+        runningMode: "VIDEO",
+        ...extraOpts
+      });
+    } catch (e) {
+      console.warn("GPU delegate 失敗，改用 CPU：", e);
+      return await Cls.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
+        runningMode: "VIDEO",
+        ...extraOpts
+      });
+    }
+  }
+
+  els.loadingText.textContent = "載入姿態模型…";
+  poseLandmarker = await createWithFallback(
+    PoseLandmarker,
+    "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+    { numPoses: 1 }
+  );
+  els.loadingText.textContent = "載入手部模型…";
+  handLandmarker = await createWithFallback(
+    HandLandmarker,
+    "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+    { numHands: 2 }
+  );
+  els.loadingWrap.classList.add("hidden");
+}
+
+async function startCamera() {
+  video = document.getElementById("video");
+  canvas = document.getElementById("canvas");
+  ctx = canvas.getContext("2d");
+
+  const constraints = [
+    { video: { facingMode: { ideal: "environment" }, width: { ideal: 720 }, height: { ideal: 960 } }, audio: false },
+    { video: { width: { ideal: 720 }, height: { ideal: 960 } }, audio: false },
+    { video: true, audio: false },
+  ];
+  let lastErr = null;
+  for (const c of constraints) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(c);
+      lastErr = null;
+      break;
+    } catch (e) { lastErr = e; }
+  }
+  if (lastErr) throw lastErr;
+
+  video.srcObject = stream;
+  await new Promise(r => video.onloadedmetadata = r);
+  video.play();
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+}
+
+function angleAtKnee(hip, knee, ankle) {
+  const v1 = [hip[0]-knee[0], hip[1]-knee[1]];
+  const v2 = [ankle[0]-knee[0], ankle[1]-knee[1]];
+  const n1 = Math.hypot(...v1), n2 = Math.hypot(...v2);
+  if (n1 < 1e-4 || n2 < 1e-4) return null;
+  const cos = Math.max(-1, Math.min(1, (v1[0]*v2[0]+v1[1]*v2[1])/(n1*n2)));
+  return Math.acos(cos) * 180 / Math.PI;
+}
+
+function drawSkeletonConnections(landmarks, connections, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  connections.forEach(([a,b]) => {
+    const p1 = landmarks[a], p2 = landmarks[b];
+    if (!p1 || !p2) return;
+    ctx.beginPath();
+    ctx.moveTo(p1.x*canvas.width, p1.y*canvas.height);
+    ctx.lineTo(p2.x*canvas.width, p2.y*canvas.height);
+    ctx.stroke();
+  });
+}
+
+const HAND_CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+function drawReferenceSilhouette() {
+  // 用參考校正資料的 setup 位置畫一個簡化的目標輪廓(髖/肩/腳踝三點+連線)
+  const pts = REF.setup;
+  ctx.save();
+  ctx.strokeStyle = "rgba(242,166,35,0.85)";
+  ctx.fillStyle = "rgba(242,166,35,0.85)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8,6]);
+  const toPx = p => [p[0]*canvas.width, p[1]*canvas.height];
+  const [hx,hy] = toPx(pts.hip);
+  const [sx,sy] = toPx(pts.shoulder);
+  const [ax,ay] = toPx(pts.ankle);
+  ctx.beginPath();
+  ctx.moveTo(sx,sy); ctx.lineTo(hx,hy); ctx.lineTo(ax,ay);
+  ctx.stroke();
+  [[hx,hy],[sx,sy],[ax,ay]].forEach(([x,y]) => {
+    ctx.beginPath();
+    ctx.arc(x,y,9,0,Math.PI*2);
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function computeAlignment(poseResult) {
+  if (!poseResult.landmarks || !poseResult.landmarks.length) return null;
+  const lm = poseResult.landmarks[0];
+  // MediaPipe Pose index: 11/12 shoulder, 23/24 hip, 27/28 ankle
+  const pick = (a,b) => (lm[a].visibility ?? 1) > (lm[b].visibility ?? 1) ? lm[a] : lm[b];
+  const shoulder = pick(11,12), hip = pick(23,24), ankle = pick(27,28);
+  const cur = {
+    hip: [hip.x, hip.y], shoulder: [shoulder.x, shoulder.y], ankle: [ankle.x, ankle.y]
+  };
+  let totalDist = 0, n = 0;
+  for (const key of ["hip","shoulder","ankle"]) {
+    const dx = cur[key][0]-REF.setup[key][0], dy = cur[key][1]-REF.setup[key][1];
+    totalDist += Math.hypot(dx,dy); n++;
+  }
+  return { avgDist: totalDist/n, landmarks: lm };
+}
+
+function projectOntoRefAxis(xNorm, yNorm) {
+  const dx = xNorm - REF.mean[0], dy = yNorm - REF.mean[1];
+  return dx*REF.axis[0] + dy*REF.axis[1];
+}
+
+async function loop() {
+  if (!video || video.readyState < 2) { rafId = requestAnimationFrame(loop); return; }
+  ctx.save();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  const now = performance.now();
+  const poseResult = poseLandmarker.detectForVideo(video, now);
+  let handResult = null;
+
+  if (phase === "aligning") {
+    drawReferenceSilhouette();
+    const align = computeAlignment(poseResult);
+    if (align) {
+      drawSkeletonConnections(align.landmarks, [[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]], "rgba(100,220,255,0.9)");
+      const ok = align.avgDist < ALIGN_TOLERANCE;
+      if (ok) {
+        alignStreak++;
+        els.alignDot.className = "dot warn";
+        els.alignText.textContent = `對齊中… ${Math.min(alignStreak, ALIGN_HOLD_FRAMES)}/${ALIGN_HOLD_FRAMES}`;
+        els.statusLine.textContent = "位置正確，保持不動";
+        if (alignStreak >= ALIGN_HOLD_FRAMES) {
+          onAligned();
+        }
+      } else {
+        alignStreak = 0;
+        els.alignDot.className = "dot";
+        els.alignText.textContent = "請對齊輪廓";
+        els.statusLine.textContent = "請調整身體位置，讓骨架貼近橘色輪廓";
+      }
+    } else {
+      alignStreak = 0;
+      els.alignDot.className = "dot";
+      els.alignText.textContent = "偵測不到身體";
+      els.statusLine.textContent = "請確認你在畫面中，光線充足";
+    }
+  } else if (phase === "capturing") {
+    handResult = handLandmarker.detectForVideo(video, now);
+    if (handResult.landmarks) {
+      handResult.landmarks.forEach(hlm => {
+        drawSkeletonConnections(hlm.map(p=>p), HAND_CONNECTIONS, "rgba(150,255,180,0.95)");
+      });
+    }
+    if (poseResult.landmarks && poseResult.landmarks.length) {
+      const lm = poseResult.landmarks[0];
+      const pickIdx = (a,b) => (lm[a].visibility ?? 1) > (lm[b].visibility ?? 1) ? a : b;
+      const hipI = pickIdx(23,24), kneeI = pickIdx(25,26), ankleI = pickIdx(27,28);
+      const kneeDeg = angleAtKnee([lm[hipI].x,lm[hipI].y],[lm[kneeI].x,lm[kneeI].y],[lm[ankleI].x,lm[ankleI].y]);
+      let fingertip = null;
+      if (handResult.landmarks && handResult.landmarks.length) {
+        // 取離腳踝最近的手(比較可能是伸向量尺的那隻)
+        let best = null, bestD = 1e9;
+        handResult.landmarks.forEach(hlm => {
+          const tip = hlm[8];
+          const d = Math.hypot(tip.x-lm[ankleI].x, tip.y-lm[ankleI].y);
+          if (d < bestD) { bestD = d; best = [tip.x, tip.y]; }
+        });
+        fingertip = best;
+      }
+      capture.fingertipSeries.push({ t: now, tip: fingertip, knee: kneeDeg });
+      const secs = Math.max(0, Math.round((now - capture.startTime)/1000));
+      els.timerBadge.textContent = `${String(Math.floor(secs/60)).padStart(2,"0")}:${String(secs%60).padStart(2,"0")}`;
+    }
+  }
+
+  ctx.restore();
+  rafId = requestAnimationFrame(loop);
+}
+
+function onAligned() {
+  phase = "capturing";
+  capture = { fingertipSeries: [], kneeSeries: [], startTime: performance.now() };
+  els.controlsAlign.classList.add("hidden");
+  els.controlsCapture.classList.remove("hidden");
+  els.timerBadge.classList.remove("hidden");
+  els.alignDot.className = "dot ok";
+  els.alignText.textContent = "已對齊";
+  els.statusLine.textContent = "開始做坐姿體前彎動作，做完按「結束測驗」";
+  setTab("capture");
+}
+
+function finishCapture() {
+  phase = "result";
+  els.controlsCapture.classList.add("hidden");
+  els.timerBadge.classList.add("hidden");
+  setTab("result");
+
+  const valid = capture.fingertipSeries.filter(f => f.tip);
+  if (valid.length < 5) {
+    renderResult({ error: "偵測到的有效畫面太少，請重新測驗，確保手部與全身在畫面中清晰可見。" });
+    return;
+  }
+
+  // 找"最大前彎幀"：用手指位置沿參考軸投影，取最大值(取smoothed峰值)
+  const projs = valid.map(f => projectOntoRefAxis(f.tip[0], f.tip[1]));
+  let bestIdx = 0, bestVal = -Infinity;
+  for (let i=1;i<projs.length-1;i++){
+    const sm = (projs[i-1]+projs[i]+projs[i+1])/3;
+    if (sm > bestVal) { bestVal = sm; bestIdx = i; }
+  }
+  const bestFrame = valid[bestIdx];
+  const projFinger = projs[bestIdx];
+  const projZero = projectOntoRefAxis(REF.pointerNorm[0], REF.pointerNorm[1]) - REF.gtCm*REF.pxPerCmNormX;
+  const predCm = (projFinger - projZero) / REF.pxPerCmNormX;
+
+  // 膝蓋角度：判定幀附近窗口中位數
+  const windowMs = 400;
+  const nearby = valid.filter(f => Math.abs(f.t - bestFrame.t) < windowMs && f.knee != null).map(f=>f.knee);
+  nearby.sort((a,b)=>a-b);
+  const kneeMed = nearby.length ? nearby[Math.floor(nearby.length/2)] : null;
+
+  renderResult({ predCm, kneeMed });
+}
+
+function renderResult({ error, predCm, kneeMed }) {
+  if (error) {
+    els.resultCard.innerHTML = `<div class="disclaimer"><b>無法判讀</b><br>${error}</div>`;
+    return;
+  }
+  let kneeStatus = "ok", kneeLabel = "OK：膝蓋打直";
+  if (kneeMed == null) { kneeStatus="warn"; kneeLabel="無法判斷(可見度不足)"; }
+  else if (kneeMed < KNEE_WARNING_DEG) { kneeStatus="bad"; kneeLabel="判定彎曲，不建議採計"; }
+  else if (kneeMed < KNEE_STRAIGHT_DEG) { kneeStatus="warn"; kneeLabel="邊緣案例，建議複核"; }
+  else { kneeStatus="ok"; kneeLabel="OK：膝蓋打直"; }
+
+  els.resultCard.innerHTML = `
+    <p class="result-number">${predCm.toFixed(1)} cm</p>
+    <p class="result-label">預測成績（原型估算值，非精確量測）</p>
+    <div class="check-row">
+      <span>膝蓋角度</span>
+      <span class="pill ${kneeStatus}">${kneeMed!=null ? kneeMed.toFixed(1)+"° · " : ""}${kneeLabel}</span>
+    </div>
+    <div class="disclaimer">
+      <b>這是原型，不是最終產品準確度</b><br>
+      這個成績是用「單一支參考影片」校正出來的固定公式估算，沒有量尺核對。根據先前驗證，同體型/同人測試時誤差約 3cm，不同體型的人可能到 8-13cm。這裡只是讓你先體驗完整操作流程，準確度還需要更多真實資料才能提升。
+    </div>
+  `;
+}
+
+// ============================================================
+// 事件綁定
+// ============================================================
+document.getElementById("btnStart").addEventListener("click", async () => {
+  els.btnStart.disabled = true;
+  els.statusLine.textContent = "正在啟動攝影機與模型…";
+  try {
+    await initModels();
+    await startCamera();
+    phase = "aligning";
+    els.controlsAlign.classList.add("hidden");
+    els.statusLine.textContent = "請站到畫面中，對齊橘色輪廓";
+    loop();
+  } catch (e) {
+    els.statusLine.textContent = "啟動失敗：" + e.message + "（請確認已允許攝影機權限，並使用 https 或 localhost 開啟此頁面）";
+    els.btnStart.disabled = false;
+  }
+});
+
+document.getElementById("btnFinish").addEventListener("click", finishCapture);
+
+document.getElementById("btnBackToAlign").addEventListener("click", () => {
+  phase = "aligning";
+  alignStreak = 0;
+  els.controlsCapture.classList.add("hidden");
+  els.timerBadge.classList.add("hidden");
+  setTab("align");
+});
+
+document.getElementById("btnRestart").addEventListener("click", () => {
+  phase = "aligning";
+  alignStreak = 0;
+  els.controlsResult.classList.add("hidden");
+  setTab("align");
+});
+</script>
+</body>
+</html>
